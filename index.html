@@ -1,0 +1,127 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:transparent;color:white;font-family:Arial}
+.panel{background:rgba(12,15,24,.96);border:1px solid #39465d;border-radius:14px;padding:18px}
+h2{font-size:25px;margin:0 0 15px}
+.top{display:flex;justify-content:space-between;font-size:19px}
+#count{color:#67e8a5;font-weight:bold}
+.bar{height:13px;background:#303849;border-radius:20px;overflow:hidden;margin:12px 0}
+#fill{height:100%;width:0;background:#25c47a;transition:.2s}
+#percent{color:#67e8a5;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:16px}
+.item{display:flex;align-items:center;gap:7px;background:#ffffff0b;padding:7px;border-radius:6px;font-size:13px}
+input{width:17px;height:17px;accent-color:#25c47a}
+input:checked+span{color:#8ca398;text-decoration:line-through}
+button{margin-top:15px;padding:8px 12px;background:#303849;color:white;border:0;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="panel">
+<h2>🏆 GTA III – 100% CHALLENGE</h2>
+<div class="top">
+<span>Rockstar Erfolge</span>
+<span id="count">0 / 44</span>
+</div>
+<div class="bar"><div id="fill"></div></div>
+<div id="percent">0 % abgeschlossen</div>
+<div id="list" class="grid"></div>
+<button onclick="resetAll()">Zurücksetzen</button>
+</div>
+
+<script>
+const achievements = [
+"First Day on the Job",
+"Without a Scratch",
+"Escape Artist",
+"Disposing of the Evidence",
+"Mob Boss",
+"Street Sweeper",
+"Planned Ahead",
+"Got This Figured Out",
+"By a Mile",
+"Wreckless Driving",
+"Wheels Up",
+"Come Out to Play-y-y-y",
+"Where To?",
+"Liberty City Minute",
+"Full Artillery",
+"A Marked Man",
+"Offshore Delivery",
+"Not So Fast",
+"A Gift from the King",
+"Man Toyz",
+"Splish Splash",
+"Playing Doctor",
+"Going Rogue",
+"Dirty Money",
+"Right-hand Man",
+"Furious First Responder",
+"Liberty City Secrets",
+"Is That All You've Got?",
+"King of Liberty City",
+"Got Any Stories, Old Man?",
+"Talks a Lot",
+"Blood in the Streets",
+"Instigator",
+"Chasing Paper",
+"Am Walkin' Here",
+"Hunting Season",
+"Repeat Offender",
+"Cheaters Do Prosper!",
+"Play Fetch",
+"Pest Control",
+"Relief Pitcher",
+"Like a Boss",
+"Fare Game",
+"Recycler"
+];
+
+const key = "gta3-rockstar-44-v2";
+let saved = JSON.parse(localStorage.getItem(key) || "[]");
+
+function update(){
+ const n = saved.length;
+ const p = Math.round(n / 44 * 100);
+ document.getElementById("count").textContent=n+" / 44";
+ document.getElementById("percent").textContent=p+" % abgeschlossen";
+ document.getElementById("fill").style.width=p+"%";
+}
+
+function render(){
+ const list=document.getElementById("list");
+ list.innerHTML="";
+ achievements.forEach((name,i)=>{
+  const label=document.createElement("label");
+  label.className="item";
+  const cb=document.createElement("input");
+  cb.type="checkbox";
+  cb.checked=saved.includes(i);
+  cb.addEventListener("change",()=>{
+   saved=cb.checked?[...saved,i]:saved.filter(x=>x!==i);
+   localStorage.setItem(key,JSON.stringify(saved));
+   update();
+  });
+  const span=document.createElement("span");
+  span.textContent=name;
+  label.append(cb,span);
+  list.append(label);
+ });
+ update();
+}
+
+function resetAll(){
+ if(confirm("Alle 44 Erfolge zurücksetzen?")){
+  saved=[];
+  localStorage.removeItem(key);
+  render();
+ }
+}
+render();
+</script>
+</body>
+</html>
