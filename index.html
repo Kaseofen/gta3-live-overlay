@@ -3,6 +3,8 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA III – 100% Challenge</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:16px;background:transparent;color:white;font-family:Arial}
@@ -17,7 +19,7 @@ h2{font-size:25px;margin:0 0 15px}
 .item{display:flex;align-items:center;gap:7px;background:#ffffff0b;padding:7px;border-radius:6px;font-size:13px}
 input{width:17px;height:17px;accent-color:#25c47a}
 input:checked+span{color:#8ca398;text-decoration:line-through}
-button{margin-top:15px;padding:8px 12px;background:#303849;color:white;border:0;border-radius:6px}
+.status{font-size:12px;color:#67e8a5;margin-top:12px}
 </style>
 </head>
 <body>
@@ -30,10 +32,26 @@ button{margin-top:15px;padding:8px 12px;background:#303849;color:white;border:0;
 <div class="bar"><div id="fill"></div></div>
 <div id="percent">0 % abgeschlossen</div>
 <div id="list" class="grid"></div>
-<button onclick="resetAll()">Zurücksetzen</button>
+<div class="status" id="status">Verbinde mit Live-Datenbank ...</div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
 <script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDwXY6lcf6hTIeLQjaBQk0rT99kTI6IVr8",
+  authDomain: "gta-live-overlay.firebaseapp.com",
+  databaseURL: "https://gta-live-overlay-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "gta-live-overlay",
+  storageBucket: "gta-live-overlay.firebasestorage.app",
+  messagingSenderId: "489071170832",
+  appId: "1:489071170832:web:ec67f2a98ca3c8728a4195"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
 const achievements = [
 "First Day on the Job",
 "Without a Scratch",
@@ -81,47 +99,49 @@ const achievements = [
 "Recycler"
 ];
 
-const key = "gta3-rockstar-44-v2";
-let saved = JSON.parse(localStorage.getItem(key) || "[]");
+const list = document.getElementById("list");
 
-function update(){
- const n = saved.length;
- const p = Math.round(n / 44 * 100);
- document.getElementById("count").textContent=n+" / 44";
- document.getElementById("percent").textContent=p+" % abgeschlossen";
- document.getElementById("fill").style.width=p+"%";
-}
-
-function render(){
- const list=document.getElementById("list");
- list.innerHTML="";
- achievements.forEach((name,i)=>{
-  const label=document.createElement("label");
-  label.className="item";
-  const cb=document.createElement("input");
-  cb.type="checkbox";
-  cb.checked=saved.includes(i);
-  cb.addEventListener("change",()=>{
-   saved=cb.checked?[...saved,i]:saved.filter(x=>x!==i);
-   localStorage.setItem(key,JSON.stringify(saved));
-   update();
-  });
-  const span=document.createElement("span");
-  span.textContent=name;
-  label.append(cb,span);
+achievements.forEach((name, i) => {
+  const label = document.createElement("label");
+  label.className = "item";
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.disabled = true;
+  cb.id = "achievement-" + i;
+  const span = document.createElement("span");
+  span.textContent = name;
+  label.append(cb, span);
   list.append(label);
- });
- update();
+});
+
+function update(saved) {
+  const n = saved.length;
+  const p = Math.round(n / achievements.length * 100);
+
+  achievements.forEach((_, i) => {
+    document.getElementById("achievement-" + i).checked =
+      saved.includes(i);
+  });
+
+  document.getElementById("count").textContent =
+    n + " / " + achievements.length;
+  document.getElementById("percent").textContent =
+    p + " % abgeschlossen";
+  document.getElementById("fill").style.width = p + "%";
 }
 
-function resetAll(){
- if(confirm("Alle 44 Erfolge zurücksetzen?")){
-  saved=[];
-  localStorage.removeItem(key);
-  render();
- }
-}
-render();
+db.ref("gta3/achievements").on("value", snapshot => {
+  const saved = snapshot.val() || [];
+  update(Array.isArray(saved) ? saved : []);
+  document.getElementById("status").textContent =
+    "● LIVE – Fortschritt wird synchronisiert";
+}, error => {
+  document.getElementById("status").textContent =
+    "Verbindungsfehler: " + error.message;
+});
 </script>
+</body>
+</html>
+
 </body>
 </html>
