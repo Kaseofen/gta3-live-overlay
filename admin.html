@@ -1,0 +1,261 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA III – Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#101522;color:white;font-family:Arial}
+.panel{max-width:850px;margin:auto;background:#171e2c;border:1px solid #39465d;border-radius:14px;padding:20px}
+h2{margin-top:0}
+input[type=email],input[type=password]{
+width:100%;padding:12px;margin:7px 0 14px;
+border-radius:7px;border:1px solid #39465d;
+background:#252f40;color:white
+}
+button{padding:10px 15px;background:#25c47a;color:#07140d;
+border:0;border-radius:7px;cursor:pointer;font-weight:bold}
+.secondary{background:#303849;color:white}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#count{color:#67e8a5;font-weight:bold}
+.bar{height:13px;background:#303849;border-radius:20px;overflow:hidden;margin:12px 0}
+#fill{height:100%;width:0;background:#25c47a;transition:.2s}
+#percent{color:#67e8a5;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:16px}
+.item{display:flex;align-items:center;gap:7px;background:#ffffff0b;padding:9px;border-radius:6px;font-size:13px}
+.item input{width:18px;height:18px;accent-color:#25c47a}
+.item input:checked+span{color:#8ca398;text-decoration:line-through}
+#message{font-size:13px;margin:12px 0;color:#67e8a5}
+@media(max-width:500px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="panel">
+<h2>🏆 GTA III – ADMIN</h2>
+
+<div id="login">
+<h3>Anmelden</h3>
+<label>E-Mail-Adresse</label>
+<input id="email" type="email" placeholder="Deine E-Mail">
+<label>Passwort</label>
+<input id="password" type="password" placeholder="Dein Passwort">
+<button id="loginButton">Anmelden</button>
+</div>
+
+<div id="dashboard" hidden>
+<div class="top">
+<strong>Rockstar Erfolge</strong>
+<span id="count">0 / 44</span>
+</div>
+<div class="bar"><div id="fill"></div></div>
+<div id="percent">0 % abgeschlossen</div>
+<div id="list" class="grid"></div>
+<button class="secondary" id="resetButton">Zurücksetzen</button>
+<button class="secondary" id="logoutButton">Abmelden</button>
+</div>
+
+<div id="message">Bereit</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDwXY6lcf6hTIeLQjaBQk0rT99kTI6IVr8",
+  authDomain: "gta-live-overlay.firebaseapp.com",
+  databaseURL: "https://gta-live-overlay-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "gta-live-overlay",
+  storageBucket: "gta-live-overlay.firebasestorage.app",
+  messagingSenderId: "489071170832",
+  appId: "1:489071170832:web:ec67f2a98ca3c8728a4195"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+const achievements = [
+"First Day on the Job",
+"Without a Scratch",
+"Escape Artist",
+"Disposing of the Evidence",
+"Mob Boss",
+"Street Sweeper",
+"Planned Ahead",
+"Got This Figured Out",
+"By a Mile",
+"Wreckless Driving",
+"Wheels Up",
+"Come Out to Play-y-y-y",
+"Where To?",
+"Liberty City Minute",
+"Full Artillery",
+"A Marked Man",
+"Offshore Delivery",
+"Not So Fast",
+"A Gift from the King",
+"Man Toyz",
+"Splish Splash",
+"Playing Doctor",
+"Going Rogue",
+"Dirty Money",
+"Right-hand Man",
+"Furious First Responder",
+"Liberty City Secrets",
+"Is That All You've Got?",
+"King of Liberty City",
+"Got Any Stories, Old Man?",
+"Talks a Lot",
+"Blood in the Streets",
+"Instigator",
+"Chasing Paper",
+"Am Walkin' Here",
+"Hunting Season",
+"Repeat Offender",
+"Cheaters Do Prosper!",
+"Play Fetch",
+"Pest Control",
+"Relief Pitcher",
+"Like a Boss",
+"Fare Game",
+"Recycler"
+];
+
+const login = document.getElementById("login");
+const dashboard = document.getElementById("dashboard");
+const message = document.getElementById("message");
+const list = document.getElementById("list");
+
+let saved = [];
+let changing = false;
+let listener = null;
+
+document.getElementById("loginButton").onclick = async () => {
+  try {
+    message.textContent = "Anmeldung läuft ...";
+    await auth.signInWithEmailAndPassword(
+      document.getElementById("email").value.trim(),
+      document.getElementById("password").value
+    );
+  } catch(error) {
+    message.textContent = "Fehler: " + error.message;
+  }
+};
+
+auth.onAuthStateChanged(async user => {
+  if (listener) {
+    db.ref("gta3/achievements").off("value", listener);
+    listener = null;
+  }
+
+  if (!user) {
+    login.hidden = false;
+    dashboard.hidden = true;
+    message.textContent = "Bitte anmelden.";
+    return;
+  }
+
+  login.hidden = true;
+  dashboard.hidden = false;
+  message.textContent = "Verbunden – lade Fortschritt ...";
+
+  const ref = db.ref("gta3/achievements");
+
+  try {
+    const snapshot = await ref.once("value");
+    if (snapshot.val() === null) {
+      await ref.set([]);
+    }
+  } catch(error) {
+    message.textContent = "Datenbankfehler: " + error.message;
+    return;
+  }
+
+  render();
+
+  listener = snapshot => {
+    const data = snapshot.val();
+    saved = Array.isArray(data) ? data : [];
+    render();
+    message.textContent = "● LIVE – Fortschritt gespeichert";
+  };
+
+  ref.on("value", listener, error => {
+    message.textContent = "Fehler: " + error.message;
+  });
+});
+
+function render() {
+  list.innerHTML = "";
+
+  achievements.forEach((name, i) => {
+    const label = document.createElement("label");
+    label.className = "item";
+
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = saved.includes(i);
+
+    cb.addEventListener("change", async () => {
+      if (changing) return;
+
+      changing = true;
+      const previous = [...saved];
+
+      saved = cb.checked
+        ? [...saved, i]
+        : saved.filter(x => x !== i);
+
+      render();
+      update();
+
+      try {
+        await db.ref("gta3/achievements").set(saved);
+      } catch(error) {
+        saved = previous;
+        render();
+        message.textContent = "Speicherfehler: " + error.message;
+      }
+
+      changing = false;
+    });
+
+    const span = document.createElement("span");
+    span.textContent = name;
+
+    label.append(cb, span);
+    list.append(label);
+  });
+
+  update();
+}
+
+function update() {
+  const n = saved.length;
+  const p = Math.round(n / achievements.length * 100);
+
+  document.getElementById("count").textContent =
+    n + " / " + achievements.length;
+  document.getElementById("percent").textContent =
+    p + " % abgeschlossen";
+  document.getElementById("fill").style.width = p + "%";
+}
+
+document.getElementById("resetButton").onclick = async () => {
+  if (confirm("Wirklich alle Erfolge zurücksetzen?")) {
+    try {
+      await db.ref("gta3/achievements").set([]);
+    } catch(error) {
+      message.textContent = "Fehler: " + error.message;
+    }
+  }
+};
+
+document.getElementById("logoutButton").onclick = () => auth.signOut();
+</script>
+</body>
+</html>
